@@ -1,5 +1,7 @@
 # Evaluation Rubric v1
 
+この文書には8本のpilot評価に向けた作成時点の手順と記録を含む。現在の評価CLIは、当時のCategory用CSV・DB経路に加え、固定済みartifactを使う5項目のheldout評価にも対応する。手順と適用条件は[EVALUATION.md](EVALUATION.md)を参照する。
+
 ## 1. 適用範囲と版管理
 
 | 項目 | 値 |
@@ -280,7 +282,7 @@ AccuracyのN=0は未定義（既存コードの`None`）。ゼロ除算になる
 
 DB経路は`manually_reviewed=1`の現在Categoryと成功した分類履歴を読み、provider/modelごとの最新成功をhash単位で使う。CSVの`review_status`や版列とは連動せず、今回の固定runと一致するとも限らない。CSVの入力をDBへ書き込まない。今回の8本は保存済みrunを固定したCSV経路を想定し、現コードで対応済みのCategory指標を利用する。コードの拡張は今回行わない。
 
-### Ground Truth完成後の次段階
+### 作成当時に挙げたGround Truth完成後の次段階
 
 - Tags / Methods / Target Vulnerabilities: フィールドごとに正規化済み集合のmicro／macro Precision・Recall・F1、per-label supportを追加。必要に応じexact-set matchやJaccardも併記する。空欄を空集合扱いしない。双方`[]`の場合、個別P/R/F1は未定義として別集計し、exact-set matchは一致とする。
 - Relevance: A/B/C完全一致率と3×3 Confusion Matrix（行Human、列AI）、各クラスsupportを追加。Categoryと分けて評価する。
@@ -288,9 +290,11 @@ DB経路は`manually_reviewed=1`の現在Categoryと成功した分類履歴を�
 
 multi-labelで不正値／未知語を黙って捨てない。追加の同義語統合が必要ならnormalizationを版更新し、全対象に同じ処理を適用する。
 
+現在の固定artifact評価はRelevanceと3つのmulti-label項目も集計する。8本pilotの多項目結果は当時の補助スクリプトで計算されており、32本heldoutの固定artifact評価とは区別する。詳細は[EVALUATION_RESULTS.md](EVALUATION_RESULTS.md)を参照する。
+
 ## 11. 8本のHuman Review Checklist
 
-以下は保存済みのタイトルとAbstract（1本はIntroduction excerpt）、AI出力の確認から作成した**質問だけ**である。Category／Relevance／ラベルの正解は記入していない。表示順は既存ローカルCSVの行順。
+以下は評価時に使用できる共通の確認項目。個別論文の情報は掲載しない。
 
 ### 全8本共通
 
@@ -302,69 +306,7 @@ multi-labelで不正値／未知語を黙って捨てない。追加の同義語
 - [ ] Session Hijackingは主要対象、実質的なTag、直接Target、結果説明のどれかを分けたか。
 - [ ] Categoryは単一、Methods／Targetsは根拠あり、空欄と`[]`は区別され、review evidenceと版を記録したか。
 
-### 1. AUTHSCAN: Automatic Extraction of Web Authentication Protocols from Implementations
-
-- [ ] 中心的貢献は認証仕様の自動抽出か、SSO固有の安全性か、汎用脆弱性検査基盤か。Authentication／OAuth / OIDC / SSO／Vulnerability Assessmentの境界を目的と主要結果で確認したか。
-- [ ] AIのIDOR / BOLA / Broken Access Controlに、それぞれ直接の対象証拠があるか。「7 vulnerabilities」だけで種類を推定していないか。
-- [ ] off-the-shelf verification toolsを用いた検証は証拠範囲に明示されるか。仕様抽出とFormal Verificationを区別したか。
-- [ ] Black-box Testingの内部アクセス前提は明示されるか。Automated Detection／Vulnerability ScannerをMethodとして機械的に採用していないか。
-- [ ] 認証プロトコルの安全性とセッション安全性を同一視せず、Relevanceの直接一致または転用工程を説明できるか。
-
-### 2. Deemon: Detecting CSRF with Dynamic Analysis and Property Graphs
-
-- [ ] CSRF検査が中心か、セッション管理そのものが中心か。タイトル中の検査手法と研究対象を分けたか。
-- [ ] dynamic traces／property graph／security testsのうち、各Methodの実施証拠を確認したか。open-source評価対象だけからWhite-box、graphだけからStatic Analysisを推定していないか。
-- [ ] AIのBrowser AutomationはAbstractに明示されるか。automatically conducts testsとbrowser自動操作を混同していないか。
-- [ ] XSS／SQLiは比較・背景か直接対象か。Account Takeoverという結果からSession Hijackingを追加していないか。
-- [ ] CSRF専用検出のRelevanceとセッションへの直接適用を区別したか。`Cross-Site Request Forgery (CSRF)`の派生値を`CSRF`へ正規化する条件を確認したか。
-
-### 3. Automated Detection of Session Fixation Vulnerabilities
-
-- [ ] 固定化が主要対象か、検査一般が主要貢献かを明示し、対象Categoryと自動化Methodを分けたか。
-- [ ] attack simulatorによる実攻撃・成否確認の記述を確認したか。Browser AutomationやBlack-box Testingには別の証拠があるか。
-- [ ] AIのSession Hijackingは固定化の結果説明か、独立した直接検査対象か。TagsとTarget Vulnerabilitiesで別々に判断したか。
-- [ ] original test cases／real-world applicationの実験記述から、どのMethodの条件が明示されるか確認したか。
-- [ ] Relevanceは自動化という語ではなく、主要対象・貢献に基づいて独立に判断したか。
-
-### 4. Amberate: Webアプリケーションの脆弱性自動検出フレームワーク
-
-- [ ] 中心的貢献はscanner拡張の負担軽減・設計か、特定セッション脆弱性の検査か。
-- [ ] 一般scannerのRelevanceについて、Aの3条件を満たす具体的工程があるか。拡張可能性だけからセッションへの直接一致を主張していないか。
-- [ ] 「既存scannerのソース変更負担」は対象webアプリのソース非使用を意味するか。Black-box Testingの根拠を取り違えていないか。
-- [ ] Browser Automationの明示はあるか。frameworkのdesignと、実装済みTool Developmentの証拠を分けたか。
-- [ ] AIのWeb Application Vulnerabilitiesは具体的な直接Targetか、対象全般の名称か。具体的対象が支持されない場合の`[]`条件を確認したか。
-
-### 5. Automatically Checking for Session Management Vulnerabilities in Web Applications
-
-- [ ] 主要目的はセッション安全性の一体的評価か、CSRF単独検査か。複数対象時のPrimaryルールを適用したか。
-- [ ] Session FixationとCSRFについて、背景説明だけでなく提案検査の直接対象として明示されるか。
-- [ ] Session Hijackingは独立した検査対象か、固定化／CSRFの結果として用いられる表現か。
-- [ ] simulating real attacksの実施、Black-boxの前提、Browser Automationをそれぞれ別に確認したか。「専用環境不要」だけで前提を推定していないか。
-- [ ] 自作アプリ・7実サービスの実験で支持されるMethodと、`Cross Site Request Forgery`のCSRF正規化を確認したか。
-
-### 6. Web サービスのセッション窃取攻撃耐性の評価
-
-- [ ] Abstract欠落によるIntroduction excerptの使用を明記したか。根拠がこの範囲にあるか確認したか。
-- [ ] 主要対象は認証強度か、認証後のCookie／SIDの窃取耐性か。MFAという背景語だけでCategoryを選んでいないか。
-- [ ] browser拡張によるCookie／User-Agent操作は手動か自動か明示されるか。Browser Automationを推定していないか。
-- [ ] 窃取・再利用とSession Fixationの機構を区別したか。AIのSession Fixationに直接対象の証拠があるか。
-- [ ] Fingerprint／SID寿命は既存対策の背景か、実際に比較・評価した対象か。Measurement Study、Attack Simulation等は各判定基準に届くか。
-
-### 7. ウェブアプリケーションにおけるセッション固定化脆弱性の検出支援
-
-- [ ] 検出の研究対象と実装toolの貢献を分け、Categoryを対象から判断したか。
-- [ ] Session Fixationと、SID取得後のアカウント乗っ取りという結果説明を区別したか。Session HijackingをTag／Targetに含める独立証拠があるか。
-- [ ] implemented a toolの明示と、Browser Automation／Black-box Testing／Attack Simulationの実施証拠を別々に確認したか。
-- [ ] AIのAutomated DetectionをMethodとして受け継がず、具体的な実施方法だけを判定したか。
-- [ ] Relevanceの根拠を主要対象から記録し、AI理由を証拠として転記していないか。
-
-### 8. 深層強化学習を用いたWebアプリの脆弱性検査のためのAIエージェント
-
-- [ ] 主要対象はSQL Injectionの攻撃・検査か、汎用検査方法か。Machine LearningというMethodでCategoryを決めていないか。
-- [ ] Relevanceについて、SQLi専用payload最適化と、セッションへ直接使える検査工程を分けたか。自動検査だけでAにしていないか。
-- [ ] Reinforcement Learning／Deep Q-learningの明示を確認し、Machine Learningへの同義語統合や自動的な親ラベル追加をしていないか。
-- [ ] HTTP requestsの送信だけからBrowser Automationを付けていないか。Black-boxの前提とCTF環境による実験・攻撃再現を別々に判定したか。
-- [ ] SQL Injectionが直接対象かを確認したか。OWASP ZAP／Burp Suiteは背景の紹介か実使用かを分け、Tagを過剰追加していないか。
+評価時は共通チェックと上記の判断基準を利用する。
 
 ## 12. この文書作成時の変更境界
 

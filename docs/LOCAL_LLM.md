@@ -37,26 +37,27 @@ SecPaper Atlasのデフォルトproviderは`local`。v0.1.1の8論文の評価�
    .\.venv\Scripts\python.exe -m streamlit run app.py
    ```
 
-モデル名にコード上のデフォルトはない。使用するインストール済みモデルを明示する。処理時間や必要なメモリはモデル・CPU/GPU・入力長・他のアプリに依存する。
+モデル名にコード上のデフォルトはない。使用するインストール済みモデルを明示する。処理時間や必要なメモリはモデル・CPU/GPU・入力長・他のアプリに依存する。Ollamaを使わずに既存ライブラリを閲覧する場合はモデル取得を省略できる。`LOCAL_LLM_MODEL`を環境変数と`.env`の両方で未設定にすると、スキャン時には分類器の設定エラーが表示され、品質条件を満たす抽出結果は`pending`となる。
 
 ## Classification contract
 
 Ollama `/api/chat`へ共通JSON Schemaを渡し、JSONをPydanticで厳密に検証する。`qwen3:4b`の呼出しは`think=false`、`temperature=0`、`num_ctx=8192`、`num_predict=1024`を使用する。構造の検証は意味的な分類精度を保証しない。
 
-不正なJSON/schemaでは最大1回だけ再生成する。接続・timeout・未取得モデル・HTTPエラーはその処理内で再試行しない。ローカルmodeからOpenAIへ自動的に切り替えない。
+不正なJSON/schemaでは`LOCAL_LLM_VALIDATION_RETRIES`の設定に応じて0回または最大1回だけ再生成する。既定値は1回。接続・timeout・未取得モデル・HTTPエラーはその処理内で再試行しない。ローカルmodeからOpenAIへ自動的に切り替えない。
 
 ## Privacy boundary
 
-論文入力は信頼するローカルOllamaへだけ送信する。アプリはHTTP loopback以外のendpoint、URL内のcredentials、redirect、cloud model参照を拒否し、proxy設定を使用せず、入力送信前にインストール済みモデルのメタデータを確認する。
+論文入力は信頼するローカルOllamaへだけ送信する。アプリはHTTP loopback以外のendpoint、URL内のcredentials・path・query・fragment、redirect、cloud model参照を拒否し、proxy設定を使用せず、入力送信前に`/api/show`でインストール済みモデルのメタデータを確認する。接続先のローカルサーバー自体を信頼できることが前提であり、他のプロセスの動作までは制御しない。
 
-`OLLAMA_NO_CLOUD=1`はOllamaサーバー側の設定。[cloud無効化の公式手順](https://docs.ollama.com/faq#how-do-i-disable-ollama-cloud-features)に従って変更後に再起動する。アプリの`.env`へ書くだけでは起動済みサーバーを変更できない。ソフトウェア導入・モデル取得・更新は別途ネットワークを使用する。
+`OLLAMA_NO_CLOUD=1`はOllamaサーバー側の設定。[公式FAQ](https://docs.ollama.com/faq)のcloud機能の無効化手順に従って変更後に再起動する。アプリの`.env`へ書くだけでは起動済みサーバーを変更できない。ソフトウェア導入・モデル取得・更新は別途ネットワークを使用する。
 
 ## Troubleshooting
 
 - **pending:** `CLASSIFIER_PROVIDER`と`LOCAL_LLM_MODEL`の設定を確認する。
 - **Connection error:** Ollamaが起動し、設定したloopback endpointで待ち受けているか確認する。
 - **Model not installed:** `ollama list`と`.env`のモデル名を照合する。取得は上記のコマンドで利用者が行う。
-- **Timeout:** 実行環境を確認し、必要なら`LOCAL_LLM_TIMEOUT`を1〜600秒の範囲で調整する。
+- **Timeout:** 実行環境を確認し、必要なら`LOCAL_LLM_TIMEOUT`を1〜600秒の範囲で調整する。既定値は180秒。
+- **failed:** 接続・モデル・応答検証の失敗などで分類できなかった状態。表示された診断を確認し、原因を解消して再スキャンする。
 - **needs_review:** タイトル・Abstractまたは代用excerptの抽出品質に問題があるため、LLM送信前に保留された状態。
 
 再スキャンはpending / failed / needs_reviewを再試行する。分類済みhashはスキップし、元PDF・既存のHuman Review値・過去のAI分類履歴を保持する。

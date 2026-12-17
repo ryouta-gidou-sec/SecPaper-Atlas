@@ -2,7 +2,7 @@
 
 ## Design goals
 
-Version 0.1.1 is a local, inspectable classification pipeline. It prioritizes source-PDF integrity, deterministic duplicate handling, minimal data disclosure, recoverable AI failures, and explicit human authority over classifications.
+The current `main` is a local, inspectable classification and library workflow. It includes features added after release v0.1.1, including Favorite / Read Later and Folders / Notes. The design prioritizes source-PDF integrity, deterministic duplicate handling, minimal data disclosure, recoverable AI failures, and explicit human authority over classifications.
 
 ## Components
 
@@ -15,12 +15,12 @@ Version 0.1.1 is a local, inspectable classification pipeline. It prioritizes so
 | `src/bibliography.py` | Separate author rows from affiliations and recover evidence-backed publication year/venue | Local front matter and explicit properties only; no inferred names or publication facts |
 | `src/classifier.py` | Common protocol, minimal input/prompt/schema, validation, factory and optional OpenAI provider | External paper disclosure only when OpenAI is selected |
 | `src/ollama_classifier.py` | Local model preflight and JSON Schema requests with bounded retry | Loopback only; no cloud inference or model download |
-| `src/database.py` | Own schema, transactions, bound SQL, search, and human-review updates | Persists private local research data |
+| `src/database.py` | Own schema, transactions, bound SQL, search, human review, flags, folders and notes | Persists private local research data |
 | `src/scanner.py` | Orchestrate stages and isolate failures per paper | Does not mutate input files |
 | `src/metadata_refresh.py` | Preflight an entire registered library, update metadata atomically, and retry only changed classification inputs | Read-only evidence first; hash/ID identity, verified backups and stale-state rejection |
 | `src/i18n.py` | Translate UI text and enum display labels into Japanese, English, or Korean | Presentation only; never translates paper text or stored values |
-| `app.py` | Present dashboard, filters, detail, scan controls, and review form | User-facing local interface |
-| `scripts/evaluate.py` | Compare human labels with AI primary-category output and report accuracy / per-category metrics | Reads an explicitly prepared local CSV or successful run history and Human Review categories from SQLite in read-only mode |
+| `app.py` | Present dashboard, filters, details, scan controls, organization and review form | User-facing local interface |
+| `scripts/evaluate.py`, `scripts/evaluation_v1.py` | Evaluate primary categories from CSV or saved history, or five fields from locked artifacts | Reads explicit local evaluation inputs; the SQLite comparison is read-only |
 | `scripts/refresh_metadata.py` | Explicit dry-run, metadata apply and targeted retry modes for the audited 40-paper library | Private evidence under ignored `data/`; no implicit write or classifier mode |
 
 ## Data flow
@@ -34,6 +34,7 @@ sequenceDiagram
     participant Meta as Metadata extractor
     participant AI as Selected classifier (local default / OpenAI opt-in)
     participant DB as SQLite
+    participant Eval as Evaluation CLI
 
     User->>UI: Scan papers/inbox
     UI->>Scan: Start scan
@@ -41,25 +42,41 @@ sequenceDiagram
     Scan->>DB: Check file_hash
     alt new hash or unclassified record
         Scan->>PDF: Parse read-only
-        PDF->>Meta: Text + PDF properties
-        Meta->>Scan: Fields + sources + quality issues
-        alt input passes quality gate
+        PDF-->>Scan: Text + PDF properties
+        Scan->>Meta: Extract metadata
+        Meta-->>Scan: Fields + sources + quality issues
+        alt input passes quality gate and classifier is configured
             Scan->>AI: Title + abstract + keywords
             opt no abstract
                 Scan->>AI: Short introduction excerpt
             end
             AI-->>Scan: Validated classification or safe error
         else needs review
-            Scan-->>UI: Hold before API disclosure
+            Note over Scan: Hold before classifier disclosure
+        else classifier not configured
+            Note over Scan: Keep as pending
         end
-        Scan->>DB: Transactional insert
+        alt new record
+            Scan->>DB: Insert metadata, classification or status
+        else retry existing record
+            Scan->>DB: Update metadata, then classification or status
+        end
     else already classified hash
         Scan-->>UI: Skipped
     end
     DB-->>UI: Effective values (AI fallback or reviewed current) + preserved AI values
     User->>UI: Save manual review
     UI->>DB: Update current values only
+    User->>UI: Save flags, folders or note
+    UI->>DB: Update separate user-managed data
+    User->>Eval: Evaluate explicit reference and prediction inputs
+    DB-->>Eval: Optional read-only history and reviewed categories
 ```
+
+The quality gate takes precedence over a missing classifier. Provider connection,
+model or validation failures produce a failed classification while preserving usable
+metadata. A new paper and its labels are inserted transactionally. For an existing
+retry, metadata and classification updates are separate database operations.
 
 The parser may inspect up to 12 pages locally to find front matter, abstract, keywords, and an introduction excerpt. Only the first two pages retain block geometry, maximum span font sizes, line directions, and individual line geometry/text for author extraction. Mixed orientations are separated into distinct blocks; each retained block and line is bounded to 6,000 characters. These layouts are transient and do not change the database schema. Explicit PDF Info Year/PublicationYear/PublicationDate and PRISM publicationDate/coverDate or DCTERMS issued properties are also read locally. XMP is bounded to 128,000 characters and documents with DTD/entity declarations are ignored. Generic XMP dates and PDF creation/modification dates are not publication years. The entire extracted text is never passed to the classifier. Abstracts are capped at 6,000 characters; introduction excerpts are used only when an abstract is absent and are capped at 2,500 characters.
 
@@ -254,7 +271,7 @@ Ollama `/api/chat` receives the same JSON Schema in `format`, with all fields re
 
 ### Local privacy
 
-**Local Providerでは論文情報がPC外へ送信されない。** Only HTTP loopback addresses are accepted; localhost is normalized to a literal address. URL credentials, paths, queries and fragments are rejected. The HTTP client ignores proxy settings and does not follow redirects. Cloud model references and `/api/show` responses with remote_host/remote_model are rejected before paper submission; installed local model metadata must be present. The app performs no downloads, external fallback or tool invocation.
+The local provider sends paper inputs only to the configured HTTP loopback endpoint, with localhost normalized to a literal address. URL credentials, paths, queries and fragments are rejected. The HTTP client ignores proxy settings and does not follow redirects. Cloud model references and `/api/show` responses with remote_host/remote_model are rejected before paper submission; installed local model metadata must be present. The app performs no downloads, external fallback or tool invocation. This boundary assumes the local server is trusted and cannot control what a different local process does with received data.
 
 Run the trusted local Ollama server with `OLLAMA_NO_CLOUD=1` and restart it after changes. An app `.env` entry alone does not configure an already running server. Installation, model downloads and software updates can use the network separately; paper classification stays local.
 
@@ -264,7 +281,7 @@ Nullable papers columns `classification_provider` (local/openai), `classificatio
 
 New `classification_runs` rows retain provider/model, validated result JSON or sanitized failure, UTC classification time for successes, and creation time. Run insertion, latest AI update and labels share a transaction. Retries replace the latest AI projection but retain all previous originals in history; Human Review never edits that history or gets overwritten by retries. Existing AI rows are snapshotted once, with unknown historical provider/model/date left null. Old failures keep their diagnostics without invented provenance. Migration is idempotent.
 
-Normal scans skip classified hashes regardless of provider changes. Explicit `reclassify=True` enables deliberate comparison runs. Evaluation reads successful history and current human labels read-only, groups by provider/model, and uses the latest success per hash per group. The original CSV metrics remain available. Human Review categories are not automatically independent Ground Truth; evaluation references require a fixed rubric and separate human judgment. The multi-field v0.1.1 pilot in [EVALUATION_RESULTS.md](EVALUATION_RESULTS.md) used local helper scripts; the public CLI evaluates primary category only.
+Normal scans skip classified hashes regardless of provider changes. Explicit `reclassify=True` enables deliberate comparison runs. The database evaluation mode reads successful history and current human labels read-only, groups by provider/model, and uses the latest success per hash per group. The original CSV metrics remain available. Human Review categories are not automatically independent Ground Truth; evaluation references require a fixed rubric and separate human judgment. The multi-field v0.1.1 pilot in [EVALUATION_RESULTS.md](EVALUATION_RESULTS.md) used local helper scripts. The public CLI also provides the separate frozen-artifact five-field evaluation described below.
 
 ### Controlled metadata refresh
 
@@ -462,6 +479,8 @@ Rotating logs are local and ignored by Git. They deliberately omit API keys, pro
 - SQL uses parameters and foreign keys; the hash also has a database uniqueness constraint.
 - External disclosure is minimized and bounded.
 - Runtime data is ignored by Git, with `.gitkeep` files retaining empty directory structure.
+- SQLite stores personal organization data and may include the source path recorded at registration. Treat the database, notes and logs as private local files.
+- This is a single-user local interface. Deployment on an untrusted network is outside the documented usage and requires independent access-control and security review.
 
 ## Folders and Notes
 
