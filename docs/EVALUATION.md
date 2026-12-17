@@ -2,9 +2,14 @@
 
 ## Goal
 
-Evaluation asks whether the classifier is useful for the current literature-review task. It does not score paper quality. Version 0.1 provides the existing primary-category baseline and a locked, offline five-field heldout evaluator for frozen artifacts. It also records fields needed for later extraction and latency measurements.
+Evaluation asks whether the classifier is useful for the current literature-review task. It does not score paper quality. The current `main` provides the primary-category CSV / database comparison and a locked, offline five-field heldout evaluator for frozen artifacts. It also records fields needed for later extraction and latency measurements.
 
 The completed v0.1.1 pilot and prompt comparison are recorded in [EVALUATION_RESULTS.md](EVALUATION_RESULTS.md), with the fixed evidence scope and labeling rules in [EVALUATION_RUBRIC.md](EVALUATION_RUBRIC.md). The sample contains eight papers and three categories. Later prompt comparisons reuse that development set and do not establish general model performance.
+
+The results document also records a separate 32-paper heldout evaluation. Its
+human-approved reference began as an AI-assisted draft and has a documented
+non-exposure limitation. It must be interpreted separately from the eight-paper
+development comparison, with its class imbalance and labeling limitations intact.
 
 ## Ground-truth workflow
 

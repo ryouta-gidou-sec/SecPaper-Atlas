@@ -1,5 +1,7 @@
 # v0.1.1 Evaluation Results
 
+この文書は異なる時点の評価記録を併記する。冒頭の8本はpilotと同じデータを使ったPrompt調整後の比較であり、後半の32本heldoutとは別集計である。各節の時制・テスト件数・Release準備状況は当時の記録として読む。
+
 記録日: 2026-10-03（Asia/Tokyo）。v0.1.1のPrompt tuningは終了。Baseline、Prompt改善①、Final Promptを固定した8本で比較した最終結果を記録する。
 
 ## 評価条件
@@ -34,7 +36,7 @@ Primary Categoryは完全一致件数 / 8、RelevanceはA/B/Cの一致件数 / 8
 | Target Vulnerabilities: exact match | 2/8（25%） |
 | Confidence | 全8件`0.95` |
 
-Relevanceの不一致4件はすべて**AI A → Human B**。baseline run IDは3、4、5、9。自動検査、Web Security、scannerなどの共通点から、セッション研究への直接貢献を過大に判断する傾向があった。
+Relevanceの不一致4件はすべて**AI A → Human B**。自動検査、Web Security、scannerなどの共通点から、セッション研究への直接貢献を過大に判断する傾向があった。
 
 主な失敗傾向:
 
@@ -55,7 +57,6 @@ Prompt改善①では`src/classifier.py`の共通SYSTEM_PROMPTだけを調整し
 - Relevance Aはセッション研究への直接貢献、またはRubric v1の3条件を満たす具体的な汎用評価方法に限定する。転用可能な関連研究はBとする。
 - Confidenceはevidence strengthとclassification certaintyに応じて判断し、`0.95`等の固定値を使わないよう指示する。校正機能は追加しない。
 
-Final PromptではPrimary Categoryの判定規則だけを追加した。研究目的、提案手法が直接扱うセキュリティ対象、主要貢献、実験・評価結果の順に判断し、具体的な対象を検出・診断手法より優先する。脆弱性発見が評価結果であるだけならVulnerability Assessmentへ寄せない。AUTHSCAN専用の規則や、論文タイトル・filenameによる分岐は追加していない。Tags、Methods、Target Vulnerabilities、Relevance、Confidenceの判定規則はPrompt改善①から変更していない。
 
 taxonomy、normalization-v1、Ground Truth、Rubric v1、PDF、metadata extraction、database schema、Streamlit UI、Provider abstraction、Ollama integrationは変更しない。保存・入力経路は既存の共通分類器と`Database.update_classification`を利用する。
 
@@ -81,7 +82,6 @@ Final PromptのSHA-256: `cc063dea4ef57d1677220bb6667c5cf3ce1fa1c5ade0010e4b515df
 | Confidence分布 | 全件0.95（0.95 × 8） | 0.95 × 6、0.85 × 2 | 0.95 × 7、0.80 × 1 |
 | Confidence範囲 / 平均 | 0.95–0.95 / 0.95 | 0.85–0.95 / 0.925 | 0.80–0.95 / 0.93125 |
 
-AUTHSCANのPrimary Categoryは、BaselineのAuthentication → Prompt改善①のVulnerability Assessment → Final Promptの**Authentication**。FinalではHuman Ground Truthと一致した。
 
 セット完全一致だけでは部分的な変化を表せないため、補助的に全論文のラベル単位のTP / FP / FNも示す。micro F1は`2TP / (2TP + FP + FN)`。真陽性・過剰付与・見逃しを両側で同じ正規化を適用した後に数える。
 
@@ -91,42 +91,31 @@ AUTHSCANのPrimary Categoryは、BaselineのAuthentication → Prompt改善①�
 | Methods | 3 / 18 / 12 | 5 / 11 / 10 | 3 / 12 / 12 | 0.167 → 0.323 → 0.200 |
 | Target Vulnerabilities | 7 / 8 / 0 | 7 / 2 / 0 | 7 / 3 / 0 | 0.636 → 0.875 → 0.824 |
 
-### Run対応と単一ラベルの結果
+### 個別結果の扱い
 
-全baselineのConfidenceは0.95。以下のRelevanceは「Baseline → ① → Final / Human」を表す。
-
-| Baseline run | ① run | Final run | Human / Final Category | ① Category | Relevance | ① / Final Confidence |
-|---:|---:|---:|---|---|---|---|
-| 2 | 10 | 18 | Session Management | Session Management | A → A → A / A | 0.95 / 0.95 |
-| 3 | 11 | 19 | Authentication | Vulnerability Assessment | A → A → A / B | 0.85 / 0.95 |
-| 4 | 12 | 20 | Vulnerability Assessment | Vulnerability Assessment | A → A → A / B | 0.95 / 0.95 |
-| 5 | 13 | 21 | Vulnerability Assessment | Vulnerability Assessment | A → B → A / B | 0.85 / 0.80 |
-| 6 | 14 | 22 | Session Management | Session Management | A → A → A / A | 0.95 / 0.95 |
-| 7 | 15 | 23 | Session Management | Session Management | A → A → A / A | 0.95 / 0.95 |
-| 8 | 16 | 24 | Session Management | Session Management | A → A → A / A | 0.95 / 0.95 |
-| 9 | 17 | 25 | Vulnerability Assessment | Vulnerability Assessment | A → A → A / B | 0.95 / 0.95 |
+個別の参照ラベルと予測に結び付く表は公開しない。集計結果は上の表に記録する。
 
 ### Prompt改善①で観測した改善・悪化
 
-- **改善:** Target Vulnerabilitiesの過剰ラベルは8個から2個に減少し、見逃しは0個のまま。Session HijackingのTarget誤付与は3件から1件になった。具体的対象のないrun 13では空集合を返した。
-- **改善:** run 13のRelevanceがAから正解のBへ修正された。Browser AutomationのMethods誤付与は7件から2件に減少。Experimental Studyの見逃しは5件から4件、Attack Simulationは2件から1件に減少した。
-- **悪化:** run 11でPrimary Categoryが正解のAuthenticationからVulnerability Assessmentへ変わり、中心指標は7/8へ低下した。このregressionは後述のFinalで修正された。
+- **改善:** MethodsのBrowser Automation誤付与は7件から2件、Experimental Studyの見逃しは5件から4件、Attack Simulationの見逃しは2件から1件に減少した。
+
+- **改善:** Target Vulnerabilitiesの過剰ラベルは8個から2個に減少し、見逃しは0個のまま。Session HijackingのTarget誤付与は3件から1件になった。
 - **悪化:** Tagsの過剰付与が21個から25個に増加。見逃しは減ったが、完全一致は改善せず、micro precisionも0.475から0.457へ低下した。micro F1の微増だけを成功と扱わない。
 - **未解決:** MethodsのBlack-box Testing誤付与は6件のまま。Tool Developmentの見逃しは3件のまま。禁止を明記しても、Automated Detectionが2件、Vulnerability Scannerが1件のMethodsに残った。
-- **未解決:** Relevanceの残る不一致3件（run 11、12、17）はすべてAI A / Human B。CSRF・SQL Injection等の自動検査を、セッションへの直接貢献として扱う誤りが残る。run 11ではHumanのTarget空集合に対してSession FixationとSession Hijackingを推測している。
 - **未解決:** Confidenceは2種類になったが、6件は依然0.95。不一致にも高値を返しており、値が分かれたことは校正の改善を意味しない。
 
 ### Final Promptの解釈と残る課題
 
-- **Primary Category:** Finalはbaselineの8/8を維持した。AUTHSCANはAuthenticationに戻り、①で発生した唯一のCategory regressionを修正した。
-- **Target Vulnerabilities:** baseline 2/8からFinal 6/8へ改善した。過剰ラベルは8個から3個に減り、見逃しは0個のまま。ただし①の7/8からは低下し、run 23でSession HijackingにSession Fixationが余分に追加された。
+- **Target Vulnerabilities:** baselineの完全一致2/8に対しFinalは6/8。過剰ラベルは8個から3個に減少し、見逃しは0個のままだった。①の7/8からは低下した。
+- **Relevance:** Finalは4/8で、Aへの過大評価が残った。①の5/8から低下した。
+
+- **Primary Category:** Finalはbaselineの8/8を維持し、①で減少した一致件数が戻った。
 - **過剰推定の抑制:** Browser AutomationのMethods誤付与はbaselineの7件からFinalの1件、Tagsでは3件から1件に減った。Session HijackingのTarget誤付与も3件から1件へ減少した。抑制はこのdevelopment setで観測された範囲に限る。
 - **Tags / Methods:** 完全一致は依然ともに0/8で課題が残る。Black-box TestingやAutomated DetectionのMethodsへの過剰付与、Tool Development等の見逃しが残る。①からFinalで補助的なmicro F1も低下した。
-- **Relevance:** 依然4/8で、Aへの過大評価が残る。Finalの不一致4件（run 19、20、21、25）はすべてAI A / Human B。①でBだったrun 13がFinalのrun 21ではAとなり、5/8から4/8へ戻った。
 - **段階間の変動:** Prompt改善①とFinal Promptの間で、RelevanceとTarget Vulnerabilitiesに変動があった。これらの判定規則自体はFinalで変更していないため、local LLMのrun-to-run variabilityが影響した可能性がある。ただしPrimary CategoryのPrompt追加により入力文脈も変わっており、同一Promptを反復する対照実験ではない。変動をvariabilityだけに帰属したり、その大きさを測定したとは扱わない。
 - **Confidence:** Finalは0.95 × 7、0.80 × 1。自己申告値であり、校正済み確率ではない。不一致にも高値を返しており、Confidenceの分布変化を校正改善とは解釈しない。
 
-この比較は**development-set comparison**であり、独立test-setによる一般化性能評価ではない。独立したholdoutは用意していない。将来の一般化性能評価には、Prompt調整に使っていない論文と十分な各Categoryのsupportが必要。完成を優先してPrompt tuningを終了し、再分類後の追加調整は行わない。
+この比較は**development-set comparison**であり、独立test-setによる一般化性能評価ではない。この8本の比較には独立したholdoutを使用していない。将来の一般化性能評価には、Prompt調整に使っていない論文と十分な各Categoryのsupportが必要。完成を優先してPrompt tuningを終了し、再分類後の追加調整は行わない。
 
 ## 検証と完成準備
 
@@ -161,7 +150,7 @@ Primary Category regressionの修正を確認し、v0.1.1の評価・最終調�
 
 記録日: 2026-10-04（Asia/Tokyo）。IDs 1–8 は development / historical tuning、IDs 9–40 の **32本のみ**を正式 heldout として固定した。上記8本の開発比較とは別の集計であり、合算値は出さない。
 
-**GT provenance:** AI-assisted Ground Truth draft, independently reviewed and finally approved by a human reviewer. 人間は32本すべての5項目候補を修正なしで最終承認した。候補値は再解釈せず転記し、既存8件のGTは変更・再レビューしなかった。
+**GT provenance:** AI-assisted Ground Truth draft, reviewed and approved by one human reviewer. 人間は32本すべての5項目候補を修正なしで最終承認した。候補値は再解釈せず転記し、既存8件のGTは変更・再レビューしなかった。
 
 個別の frozen AI prediction は候補判断に使用せず、draft作成中の予測比較も行っていない。ただし preflight でmanifest全体の表示操作（出力は省略）とtooling内の集計assertion閲覧があった。このdocumented procedural deviationにより、strict non-exposure blindingは認定できない。予測に合わせてGTを変更したという事実を示すものではない。
 

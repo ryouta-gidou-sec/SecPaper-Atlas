@@ -8,6 +8,11 @@ This project uses AI in two roles: Codex as a development assistant, and local O
 
 Codex was used to assist with repository inspection, implementation, tests, documentation, and consistency checks. That assistance does not replace ownership of the project. Requirements, scope, privacy boundaries, category definitions, acceptance criteria, and final review remain human responsibilities.
 
+Development assistance is separate from the app's runtime classifier. Running
+the application does not invoke Codex as a classification provider. Any material
+shared with a development assistant depends on the user's development workflow
+and is separate from the app's runtime provider settings.
+
 AI-assisted code is treated like code from any other untrusted draft source:
 
 1. Read it in context.
@@ -51,7 +56,7 @@ Human Review is an application workflow for correcting a paper's current values.
 
 The public `data/ground_truth.csv` contains column headers only. Real reference labels and evaluation working files stay in ignored local storage. The CSV evaluation command reads explicitly prepared category labels; the database comparison command uses explicitly saved Human Review categories, whose independence must be assessed separately.
 
-The v0.1.1 results are an eight-paper pilot covering three categories. Prompt adjustments used those same papers, so the later comparison is a development-set comparison. Tags, methods and relevance remain problematic; confidence is a model self-report, not a calibrated probability. See [EVALUATION.md](EVALUATION.md), [EVALUATION_RUBRIC.md](EVALUATION_RUBRIC.md) and [EVALUATION_RESULTS.md](EVALUATION_RESULTS.md).
+The v0.1.1 results are an eight-paper pilot covering three categories. Prompt adjustments used those same papers, so the later comparison is a development-set comparison. A separate 32-paper heldout evaluation used AI-assisted reference drafts reviewed and approved by one human, with a documented limitation on strict non-exposure. Neither result should be presented without its specific conditions. Tags, methods and relevance remain problematic; confidence is a model self-report, not a calibrated probability. See [EVALUATION.md](EVALUATION.md), [EVALUATION_RUBRIC.md](EVALUATION_RUBRIC.md) and [EVALUATION_RESULTS.md](EVALUATION_RESULTS.md).
 
 ## What AI does not do in v0.1
 

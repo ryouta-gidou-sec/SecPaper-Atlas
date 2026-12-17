@@ -2,7 +2,7 @@
 
 セキュリティ研究論文のPDFをローカルで解析し、メタデータ抽出・AI分類・検索・Human Review・評価を行う研究支援ツール。
 
-**v0.1.1 — ローカル完成版。** デフォルトの分類はOllama / `qwen3:4b`を使用する。元PDFを変更せず、AIの予測と人間のレビュー値を分離して保存する。
+最新の公開Releaseは**v0.1.1**。このREADMEは、その後のFavorite / Read Later、Folders / Notesなども含む現在の`main`を説明する。元PDFを変更せず、AIの予測と人間のレビュー値を分離して保存する。標準の分類先はローカルOllamaで、`qwen3:4b`を設定例とする。
 
 ## Features
 
@@ -13,8 +13,15 @@
 - **SQLite + Streamlit dashboard:** 論文一覧・詳細・件数・カテゴリ分布を表示し、キーワード検索とカテゴリ・タグ・手法・脆弱性・Relevance・状態・年のフィルタを提供する。
 - **Favorite / Read Later:** 一覧のチェック欄と詳細のトグルでお気に入り・後で読むキューを即保存。状態はローカルSQLiteへ永続化され、各フィルタと両方のAND絞り込みを既存検索に組み合わせられる。AI分類・Human Review・Ground Truthとは別の利用者管理データ。
 - **Human Review:** AI predictionとHuman値を別々に保持。明示的なレビュー保存でHuman値を作成し、再分類でも人間の修正と過去のAI出力を保持する。
-- **Evaluation:** CSVまたは保存済みprovider/model別の分類履歴をHumanラベルと比較するPrimary Category評価CLI。
+- **Folders / Notes:** 複数フォルダへの整理と論文ごとの読書メモを保存する。
+- **Multilingual UI:** 画面の操作表示を日本語・英語・韓国語に切り替える。論文本体や保存済みの自由記述は翻訳しない。
+- **PDF quick access:** 登録したPDFをファイル名とSHA-256で確認し、アプリを動かすPCの既定ブラウザで開く。
+- **Evaluation:** CSVまたは保存済みprovider/model別の分類履歴をHumanラベルと比較するPrimary Category評価CLI。固定済みの評価データを使う5項目の評価モードもある。
 - **Optional OpenAI provider:** 明示的に選択した場合だけ、限定した論文情報を外部APIへ送信する。
+
+## Screenshots
+
+公開用スクリーンショットは未掲載。ダッシュボード、論文一覧・詳細、分類結果、Favorite / Read Later、Folders / Notesを、公開可能な架空データで撮影することを想定している。
 
 ## Folders / フォルダとNotes / ノート
 
@@ -40,17 +47,21 @@
 
 ```mermaid
 flowchart LR
-    A[PDF: read only] --> B[Metadata Extraction]
-    B -->|quality gate / minimal fields| C{Classifier Provider}
-    C -->|default| D[Local Ollama]
-    C -->|opt-in| E[OpenAI]
-    D --> F[Pydantic Validation]
-    E --> F
-    F --> G[(SQLite)]
-    G --> H[Streamlit]
-    H --> I[Human Review]
-    I -->|Human values only| G
-    G --> J[Evaluation CLI]
+    A["PDF: read only"] --> B["SHA-256 and metadata extraction"]
+    B --> C{"Input quality"}
+    C -->|usable| D{"Classifier provider"}
+    C -->|needs review| G[("SQLite")]
+    D -->|local| E["Ollama"]
+    D -->|opt-in| F["OpenAI API"]
+    D -->|not configured| G
+    E --> V["Pydantic validation"]
+    F --> V
+    V -->|result or failure| G
+    G --> H["Streamlit search and browsing"]
+    H --> I["Human Review and organization"]
+    I -->|separate user values| G
+    G --> J["Evaluation CLI"]
+    K["Human reference labels"] --> J
 ```
 
 抽出・分類・保存・UIを分離し、PDFごとに失敗を処理する。SQLiteは値をパラメータ化して扱い、正規化したラベル表で検索する。分類履歴にAI原値とprovider/modelを保持し、Human Reviewでは人間用の値だけを更新する。詳細は[Architecture](docs/ARCHITECTURE.md)を参照。
@@ -84,7 +95,11 @@ Baselineは**8本のみのpilot evaluation**。出現CategoryはAuthentication�
 
 同じ8本の誤りを使ってPromptを調整したため、Finalとの比較は**development-set comparison**であり、独立したtest setの評価ではない。Target Vulnerabilitiesの完全一致は増えたが、Tags / Methods / Relevanceには課題が残る。Confidenceはモデルの自己申告値で、校正済み確率ではない。
 
-多項目の集計はローカルの評価用補助スクリプトで実施した。公開CLIの実装範囲はPrimary Category評価。評価条件・途中の変動・限界は[Evaluation Results](docs/EVALUATION_RESULTS.md)、手順は[Evaluation](docs/EVALUATION.md)、判断基準は[Evaluation Rubric](docs/EVALUATION_RUBRIC.md)に記録している。個別のGround Truthと作業ファイルは公開対象外。
+8本の多項目集計は当時のローカル補助スクリプトによる。現在の公開CLIには、CSVまたはDB履歴を使うPrimary Category評価と、固定済み入力を使う5項目の評価モードがある。
+
+別途、調整に使った8本を除外した**32本の固定heldout評価**も記録している。Primary Categoryは24/32、Relevanceは3/32が一致し、集合の完全一致はTags 0/32、Methods 5/32、Target Vulnerabilities 14/32だった。空集合同士も完全一致に含まれる。参照ラベルはAI支援の下書きを1人の人間が確認・承認したもので、予測への完全な非露出を保証できない手続き上の逸脱もある。小規模かつ不均衡な結果として解釈する。
+
+評価条件・途中の変動・限界は[Evaluation Results](docs/EVALUATION_RESULTS.md)、手順は[Evaluation](docs/EVALUATION.md)、判断基準は[Evaluation Rubric](docs/EVALUATION_RUBRIC.md)に記録している。個別のGround Truthと作業ファイルは公開対象外。
 
 ## Local-first / Privacy
 
@@ -93,24 +108,35 @@ Baselineは**8本のみのpilot evaluation**。出現CategoryはAuthentication�
 - OpenAI providerはoptional。送信対象は抽出したtitle・abstract・keywords、およびAbstract欠落時だけの短いIntroduction excerptに限定し、PDFや全文は送らない。自動的なOpenAIへの切り替えは行わない。
 - API KeyはGitから除外する`.env`で管理する。`.env.example`はSecretを含まない設定例。
 - PDF・実DB・logs・ローカル評価データはGit管理対象外。元PDFは読み取り専用で扱う。
+- SQLiteにはメタデータ、ノートや登録時のパスなどが保存されるため、DB自体も私的データとして扱う。単一利用者向けであり、信頼できないネットワークへStreamlitを公開する運用は想定していない。
 
 ソフトウェア導入・モデルのダウンロード・更新は別途ネットワークを使用する。
 
 ## AI Usage
 
-**AI分類**は提案、**Human Review**は利用者による修正、**Ground Truth**は固定したRubricに基づく独立した人間の参照ラベル、**評価**は両者の比較として区別する。Human Reviewを自動的にGround Truthとして確定しない。開発時のCodex支援も含め、[AI Usage](docs/AI_USAGE.md)に役割と検証方針を記載している。
+**AI分類**は提案、**Human Review**は利用者による修正、**Ground Truth**は固定したRubricに基づく参照ラベル、**評価**は両者の比較として区別する。Human Reviewを自動的に独立したGround Truthとして確定しない。開発時のCodex支援と、評価ごとの参照ラベル作成方法は[AI Usage](docs/AI_USAGE.md)に記載している。
 
 ## Tech Stack
 
-Python · Streamlit · SQLite · PyMuPDF · Pydantic · Ollama · `qwen3:4b` · pytest（optional: OpenAI Python SDK）
+| 技術 | 役割 |
+|---|---|
+| Python / Streamlit | パイプラインとWeb UI |
+| SQLite | メタデータ、分類履歴、レビュー、利用者の整理情報をローカル保存 |
+| PyMuPDF | PDFの読み取りとテキスト・レイアウト抽出 |
+| Pydantic | 分類出力の構造と値を検証 |
+| Ollama / `qwen3:4b` | ローカル分類と設定例のモデル |
+| httpx / OpenAI SDK | ローカル通信 / 明示選択時の外部API通信 |
+| pytest | 自動テスト |
 
 ## Setup
 
-Windows / PowerShellでの手順。Python 3.10以上（テスト環境は3.12）と[Ollama](https://ollama.com/download)を用意する。
+Windows / PowerShellでの手順。[Ollama](https://ollama.com/download)とPythonを用意する。CI設定はPython 3.12を使用し、手元のPython 3.13での検証結果は[Testing](#testing)に記載する。他のバージョンの動作はここでは保証しない。
 
-1. リポジトリをcloneまたはZIP展開し、プロジェクトのルートでPowerShellを開く。
+1. リポジトリをcloneし、プロジェクトのルートで仮想環境と設定を用意する。ZIP展開でも利用できる。
 
    ```powershell
+   git clone https://github.com/ryouta-gidou-sec/SecPaper-Atlas.git
+   Set-Location SecPaper-Atlas
    py -m venv .venv
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    if (-not (Test-Path -LiteralPath .env)) { Copy-Item .env.example .env }
@@ -135,7 +161,9 @@ Windows / PowerShellでの手順。Python 3.10以上（テスト環境は3.12）
 
 6. ブラウザで表示されたダッシュボードの**Scan papers/inbox**を選択する。結果を確認し、検索・フィルタ・論文詳細の**Human correction**からレビューする。
 
-DBは`data/papers.db`、ログは`logs/`へ自動作成する。未設定の分類器では抽出のみを行いpendingとして保存し、接続・モデル・応答の問題ではfailedとなる。再スキャンで未分類や失敗を再試行し、分類済みの同一hashはスキップする。導入とトラブル対応は[Local LLM](docs/LOCAL_LLM.md)を参照。
+DBは既定で`data/papers.db`、ログは`logs/`へ自動作成する。`DATABASE_PATH`でDBの場所を変更できる。
+
+Ollamaをまだ使わない場合もアプリを起動し、保存済みの論文を閲覧できる。`LOCAL_LLM_MODEL`が環境変数と`.env`の両方で未設定なら、スキャン時に分類器の設定エラーが表示され、入力品質を満たす論文は分類せず`pending`で保存される。品質確認が必要な場合は`needs_review`になる。モデル名が設定されていても接続や応答に問題があれば`failed`になる。再スキャンでこれらを再試行し、分類済みの同一hashはスキップする。導入とトラブル対応は[Local LLM](docs/LOCAL_LLM.md)を参照。
 
 OpenAIを使う場合は`.env`で`CLASSIFIER_PROVIDER=openai`と`OPENAI_API_KEY`、`OPENAI_MODEL`を設定する。
 
@@ -145,8 +173,10 @@ OpenAIを使う場合は`.env`で`CLASSIFIER_PROVIDER=openai`と`OPENAI_API_KEY`
 .\.venv\Scripts\python.exe -m pytest
 ```
 
-**v0.1.1時点で130 tests passed。** 抽出、重複検出、DB検索、JSON検証、providerの失敗処理、ローカル通信境界、AI/Human分離、再試行、評価をテストする。provider通信はmockを使用し、API Key・モデル取得・実LLM推論は不要。件数は今後の変更で増減する。
+2026-12-17に`main`と同じHEAD `8f2b762`の追跡済みソースを一時領域へ展開し、Windows / Python 3.13.0 / pytest 9.2.0で**565 passed**。実DB・実PDF・実際の設定を使わず、テスト用の一時Git参照を用意し、pytestの外部plugin自動読込を無効にして実行した。provider通信はmockを使用し、API Key・モデル取得・実LLM推論は不要。CIはPython 3.12で`pytest`を実行する設定であり、上記の手元での実測とは別である。
 
 ## Project Status
 
-**v0.1.1: ローカル完成版。** 分類とライブラリ閲覧に範囲を絞った、単一利用者向けのアプリ。OCRと複数利用者向け運用は未実装で、抽出結果とAI判断は人間の確認を前提とする。評価対象の少なさと分類項目ごとの残る課題を、上記の評価と関連文書で公開している。
+現在の`main`は分類とライブラリ閲覧に範囲を絞った、単一利用者向けのアプリ。OCRと複数利用者向け運用は未実装で、抽出結果とAI判断は人間の確認を前提とする。Classifier v2は[計画段階](docs/CLASSIFIER_V2_PLAN.md)であり、完成機能には含めない。
+
+今後は公開可能な画面例の準備、抽出・分類の精度改善、開発用データと分離した新たな評価集合での検証が課題となる。新しいRelease番号は未確定。
