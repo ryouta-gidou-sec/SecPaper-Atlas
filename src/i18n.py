@@ -68,6 +68,44 @@ _MESSAGES = {
         "抽出した分類用データをOpenAIに送信",
         "추출한 분류용 데이터를 OpenAI로 전송",
     ),
+    "setting_priority": (
+        "Environment variables override .env. Restart the app after changes.",
+        "環境変数が .env より優先されます。変更後はアプリを再起動してください。",
+        "환경 변수가 .env보다 우선합니다. 변경 후 앱을 다시 시작하세요.",
+    ),
+    "external_fields": (
+        "OpenAI API mode sends title, abstract and keywords to the configured endpoint. "
+        "Only if the abstract is absent, a short introduction excerpt is included.",
+        "OpenAI APIモードでは、設定先にタイトル・要旨・キーワードを送信します。"
+        "要旨がない場合だけ導入部の短い抜粋も送信します。",
+        "OpenAI API 모드는 설정된 서버로 제목, 초록, 키워드를 전송합니다. "
+        "초록이 없을 때만 서론 일부도 전송합니다.",
+    ),
+    "custom_endpoint": (
+        "OPENAI_BASE_URL is set. Check the destination before sending.",
+        "OPENAI_BASE_URL が設定されています。送信先を確認してください。",
+        "OPENAI_BASE_URL이 설정되어 있습니다. 전송 대상을 확인하세요.",
+    ),
+    "confirm_external": (
+        "Allow API transmission for scans while checked",
+        "チェック中のスキャンでAPI送信を許可する",
+        "선택한 동안 스캔 시 API 전송 허용",
+    ),
+    "invalid_provider": (
+        "Invalid CLASSIFIER_PROVIDER. Scan disabled.",
+        "CLASSIFIER_PROVIDER が無効です。スキャンできません。",
+        "CLASSIFIER_PROVIDER가 올바르지 않아 스캔할 수 없습니다.",
+    ),
+    "no_api_key": (
+        "No API key configured. Scan without sending.",
+        "APIキー未設定のため、送信せずにスキャンします。",
+        "API 키가 없어 전송 없이 스캔합니다.",
+    ),
+    "no_local_model": (
+        "No local model configured. Scan without classification.",
+        "ローカルモデル未設定のため、分類せずにスキャンします。",
+        "로컬 모델이 없어 분류 없이 스캔합니다.",
+    ),
     "Library": ("Library", "ライブラリ", "라이브러리"),
     "Scan papers/inbox": ("Scan papers/inbox", "papers/inboxをスキャン", "papers/inbox 스캔"),
     "Last scan results": ("Last scan results", "前回のスキャン結果", "최근 스캔 결과"),

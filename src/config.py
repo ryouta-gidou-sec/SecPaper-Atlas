@@ -30,6 +30,7 @@ class Settings:
     local_llm_base_url: str = "http://127.0.0.1:11434"
     local_llm_timeout: float = 180
     local_llm_validation_retries: int = 1
+    custom_openai_endpoint: bool = False
 
     @property
     def classifier_model(self) -> str:
@@ -42,25 +43,44 @@ class Settings:
             directory.mkdir(parents=True, exist_ok=True)
 
 
+class SettingsError(ValueError):
+    """Only fixed messages are safe to display before the UI starts."""
+
+
 def get_settings(project_root: Path | None = None) -> Settings:
     """Load settings, allowing tests to provide an isolated project root."""
 
     root = (project_root or PROJECT_ROOT).resolve()
-    load_dotenv(root / ".env")
+    load_dotenv(root / ".env", override=False)
     data_dir = root / "data"
+    inbox = root / "papers" / "inbox"
+    database_path = Path(os.getenv("DATABASE_PATH", str(data_dir / "papers.db"))).resolve()
+    if database_path.is_relative_to(inbox.resolve()):
+        raise SettingsError("DATABASE_PATH must be outside papers/inbox.")
+    try:
+        timeout = float(os.getenv("LOCAL_LLM_TIMEOUT", "180"))
+        retries = int(os.getenv("LOCAL_LLM_VALIDATION_RETRIES", "1"))
+    except ValueError:
+        raise SettingsError("Check LOCAL_LLM_TIMEOUT and LOCAL_LLM_VALIDATION_RETRIES.") from None
+    api_key = os.getenv("OPENAI_API_KEY") or None
+    local_model = os.getenv("LOCAL_LLM_MODEL", "").strip()
+    openai_model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    if api_key and (api_key in local_model or api_key in openai_model):
+        raise SettingsError("Check the configured model names.")
     return Settings(
         project_root=root,
-        inbox_dir=root / "papers" / "inbox",
+        inbox_dir=inbox,
         data_dir=data_dir,
         logs_dir=root / "logs",
-        database_path=Path(os.getenv("DATABASE_PATH", str(data_dir / "papers.db"))).resolve(),
-        openai_api_key=os.getenv("OPENAI_API_KEY") or None,
-        openai_model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+        database_path=database_path,
+        openai_api_key=api_key,
+        custom_openai_endpoint=bool(os.getenv("OPENAI_BASE_URL")),
+        openai_model=openai_model,
         classifier_provider=os.getenv("CLASSIFIER_PROVIDER", "local").strip().lower(),
-        local_llm_model=os.getenv("LOCAL_LLM_MODEL", "").strip(),
+        local_llm_model=local_model,
         local_llm_base_url=os.getenv("LOCAL_LLM_BASE_URL", "http://127.0.0.1:11434"),
-        local_llm_timeout=float(os.getenv("LOCAL_LLM_TIMEOUT", "180")),
-        local_llm_validation_retries=int(os.getenv("LOCAL_LLM_VALIDATION_RETRIES", "1")),
+        local_llm_timeout=timeout,
+        local_llm_validation_retries=retries,
     )
 
 

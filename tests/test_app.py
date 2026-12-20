@@ -43,7 +43,7 @@ def test_sidebar_order_and_existing_widget_keys(
     assert app.sidebar.selectbox[0].options == ["日本語", "English", "한국어"]
     assert [item.value for item in app.sidebar.header] == [
         t("Library", language), "📁 " + t("Folders", language),
-        t("Search & filters", language), t("Classifier", language),
+        t("Search & filters", language),
     ]
     assert app.sidebar.button(key="scan_inbox").label == t("Scan papers/inbox", language)
     assert app.sidebar.expander[0].label == t("Last scan results", language)
@@ -53,9 +53,9 @@ def test_sidebar_order_and_existing_widget_keys(
     }
     assert app.sidebar.text_input(key="filter_keyword").label == t("Keyword", language)
     assert app.sidebar.slider[0].key == "filter_years"
-    assert sidebar.index(app.sidebar.slider[0]) < sidebar.index(app.sidebar.header[-1])
+    assert sidebar.index(app.sidebar.caption[1]) < sidebar.index(app.sidebar.button(key="scan_inbox"))
     captions = [item.value for item in app.sidebar.caption]
-    assert captions[-3:] == [
+    assert captions[1:4] == [
         f"{t('Provider', language)}: {settings.classifier_provider}",
         f"{t('Model', language)}: {settings.classifier_model or t('Not configured', language)}",
         t("Local processing on this PC" if settings.classifier_provider == "local"

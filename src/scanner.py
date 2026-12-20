@@ -164,7 +164,7 @@ def scan_inbox(
             results.append(ScanResult(path.name, "Skipped", "Already registered"))
         except Exception as exc:
             # Log only the exception type; PDF contents and provider payloads stay private.
-            logger.error("Paper processing failed file=%s error_type=%s", path.name, exc.__class__.__name__)
+            logger.error("Paper processing failed error_type=%s", exc.__class__.__name__)
             results.append(
                 ScanResult(
                     path.name,
