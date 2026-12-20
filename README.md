@@ -189,6 +189,6 @@ OpenAIを使う場合は`.env`で`CLASSIFIER_PROVIDER=openai`と`OPENAI_API_KEY`
 
 ## Project Status
 
-現在の`main`は分類とライブラリ閲覧に範囲を絞った、単一利用者向けのアプリ。OCRと複数利用者向け運用は未実装で、抽出結果とAI判断は人間の確認を前提とする。Classifier v2は[計画段階](docs/CLASSIFIER_V2_PLAN.md)であり、完成機能には含めない。
+このアプリは分類とライブラリ閲覧に範囲を絞った、単一利用者向けのアプリ。OCRと複数利用者向け運用は未実装で、抽出結果とAI判断は人間の確認を前提とする。Classifier v2は[計画段階](docs/CLASSIFIER_V2_PLAN.md)であり、完成機能には含めない。
 
 今後は公開可能な画面例の準備、抽出・分類の精度改善、開発用データと分離した新たな評価集合での検証が課題となる。
