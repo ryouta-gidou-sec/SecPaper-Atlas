@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from logging.handlers import RotatingFileHandler
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -18,16 +19,16 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 class Settings:
     """Runtime settings loaded from environment variables."""
 
-    project_root: Path
-    inbox_dir: Path
-    data_dir: Path
-    logs_dir: Path
-    database_path: Path
+    project_root: Path = field(repr=False)
+    inbox_dir: Path = field(repr=False)
+    data_dir: Path = field(repr=False)
+    logs_dir: Path = field(repr=False)
+    database_path: Path = field(repr=False)
     openai_api_key: str | None = field(repr=False)
-    openai_model: str
+    openai_model: str = field(repr=False)
     classifier_provider: str = "local"
-    local_llm_model: str = ""
-    local_llm_base_url: str = "http://127.0.0.1:11434"
+    local_llm_model: str = field(default="", repr=False)
+    local_llm_base_url: str = field(default="http://127.0.0.1:11434", repr=False)
     local_llm_timeout: float = 180
     local_llm_validation_retries: int = 1
     custom_openai_endpoint: bool = False
@@ -65,7 +66,21 @@ def get_settings(project_root: Path | None = None) -> Settings:
     api_key = os.getenv("OPENAI_API_KEY") or None
     local_model = os.getenv("LOCAL_LLM_MODEL", "").strip()
     openai_model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-    if api_key and (api_key in local_model or api_key in openai_model):
+    provider = os.getenv("CLASSIFIER_PROVIDER", "local").strip().lower()
+    if provider == "local":
+        active_model = local_model
+    elif provider == "openai":
+        active_model = openai_model
+    else:
+        active_model = ""
+    # A short placeholder can coincidentally occur inside a normal model name.
+    # Reject a pasted key, while ignoring the model for an inactive provider.
+    if api_key and (active_model == api_key or (len(api_key) >= 8 and api_key in active_model)):
+        raise SettingsError("Check the configured model names.")
+    # Do not expose credentials accidentally supplied as a model identifier.
+    if re.search(r"(?i)://[^/\s]*@", active_model) or re.search(
+        r"(?i)[?&](?:api_?key|token|password|secret)=", active_model
+    ):
         raise SettingsError("Check the configured model names.")
     return Settings(
         project_root=root,
@@ -76,7 +91,7 @@ def get_settings(project_root: Path | None = None) -> Settings:
         openai_api_key=api_key,
         custom_openai_endpoint=bool(os.getenv("OPENAI_BASE_URL")),
         openai_model=openai_model,
-        classifier_provider=os.getenv("CLASSIFIER_PROVIDER", "local").strip().lower(),
+        classifier_provider=provider,
         local_llm_model=local_model,
         local_llm_base_url=os.getenv("LOCAL_LLM_BASE_URL", "http://127.0.0.1:11434"),
         local_llm_timeout=timeout,
