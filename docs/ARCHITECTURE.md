@@ -471,6 +471,26 @@ Rotating logs are local and ignored by Git. They deliberately omit API keys, pro
 
 ## Security design
 
+Root-level Streamlit startup uses the project configuration to bind the UI to
+IPv4 loopback and disable usage statistics. Explicit overrides can change this.
+This is a single-user interface without an authentication layer. The Ollama
+endpoint restriction is independent of the UI listener.
+
+Startup keeps existing environment variables ahead of project dotenv values.
+Restart the process after changes. The sidebar shows the effective provider and
+model before Scan. An invalid provider disables scanning. With OpenAI and a
+configured key, scanning requires a checked consent box. An endpoint override
+triggers a warning without displaying its value. The check remains active while
+selected. Without a key, no API client is created. This UI control does not apply
+to the separate maintenance CLI, which requires an explicit provider for retries.
+
+The default database path is project-relative. An explicitly configured relative
+path resolves against the working directory. Startup rejects resolved database
+paths within the inbox before initialization. For migration and restore, work
+on a private copy of a closed database as described in the [setup guide](../README.md#setup).
+Scan exception logs omit filenames. Status logs may include hash prefixes.
+
+
 - Secrets enter through environment variables loaded from an ignored `.env` file.
 - PDF input is data, never executable content.
 - Source files have no write, move, rename, or delete code path.

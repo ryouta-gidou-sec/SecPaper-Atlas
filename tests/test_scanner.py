@@ -95,6 +95,26 @@ def test_metadata_failure_does_not_stop_remaining_papers(
     assert database.dashboard_counts()["total"] == 1
 
 
+def test_processing_error_log_omits_filename_and_exception_text(
+    tmp_path: Path, database: Database, monkeypatch: object, caplog: object,
+) -> None:
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    (inbox / "sensitive-fixture.pdf").write_bytes(b"%PDF-1.4\ntest")
+
+    def fail(*args: object) -> None:
+        raise OSError("sensitive-exception-text")
+
+    monkeypatch.setattr("src.scanner.parse_pdf", fail)
+    results = scan_inbox(
+        inbox_dir=inbox, database=database, classifier=None, logger=logging.getLogger("test"),
+    )
+    assert results[0].status == "Failed"
+    assert "OSError" in caplog.text
+    assert "sensitive-fixture" not in caplog.text
+    assert "sensitive-exception-text" not in caplog.text
+
+
 def test_classification_error_is_reported_as_failed_not_pending(
     tmp_path: Path, database: Database, monkeypatch: object
 ) -> None:

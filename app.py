@@ -6,7 +6,7 @@ import altair as alt
 import streamlit as st
 
 from src.classifier import ClassificationError, create_classifier
-from src.config import configure_logging, get_settings
+from src.config import SettingsError, configure_logging, get_settings
 from src.database import Database, FolderError, FOLDER_NAME_MAX_LENGTH, NOTE_MAX_LENGTH
 from src.i18n import LANGUAGES, display_enum, t
 from src.models import ClassificationStatus, PaperStatus, PrimaryCategory, Relevance, enum_values
@@ -61,7 +61,11 @@ def save_detail_user_state(paper_id: int, flag: str, widget_key: str) -> None:
     st.session_state["user_state_revision"] = st.session_state.get("user_state_revision", 0) + 1
 
 
-database, settings, logger = application_services()
+try:
+    database, settings, logger = application_services()
+except SettingsError as exc:
+    st.error(str(exc))
+    st.stop()
 
 
 def organization_saved(message: str) -> None:
@@ -92,7 +96,30 @@ st.caption(t("header_caption", language))
 
 with st.sidebar:
     st.header(t("Library", language))
-    if st.button(t("Scan papers/inbox", language), type="primary", width="stretch", key="scan_inbox"):
+    provider = settings.classifier_provider
+    allowed = provider in {"local", "openai"}
+    st.caption(t("setting_priority", language))
+    if allowed:
+        st.caption(f"{t('Provider', language)}: {provider}")
+        st.caption(f"{t('Model', language)}: {settings.classifier_model or t('Not configured', language)}")
+    if provider == "local":
+        st.caption(t("Local processing on this PC", language))
+        if not settings.local_llm_model:
+            st.info(t("no_local_model", language))
+    elif provider == "openai":
+        if not settings.openai_api_key:
+            st.info(t("no_api_key", language))
+        else:
+            st.warning(t("external_fields", language))
+            if settings.custom_openai_endpoint:
+                st.warning(t("custom_endpoint", language))
+            allowed = st.checkbox(t("confirm_external", language), key="confirm_external")
+    else:
+        st.error(t("invalid_provider", language))
+    if st.button(
+        t("Scan papers/inbox", language), type="primary", width="stretch",
+        key="scan_inbox", disabled=not allowed,
+    ) and allowed:
         classifier = None
         try:
             classifier = create_classifier(settings)
@@ -258,12 +285,6 @@ with st.sidebar:
                 year_min, year_max = selected_range
         else:
             st.caption(f"{t('Publication year', language)}: {lower}")
-
-    st.header(t("Classifier", language))
-    st.caption(f"{t('Provider', language)}: {settings.classifier_provider}")
-    st.caption(f"{t('Model', language)}: {settings.classifier_model or t('Not configured', language)}")
-    st.caption(t("Local processing on this PC" if settings.classifier_provider == "local"
-                 else "Extracted classification input is sent to OpenAI", language))
 
 
 dashboard = database.dashboard_counts()

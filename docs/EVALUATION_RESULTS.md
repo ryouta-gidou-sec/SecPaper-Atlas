@@ -238,6 +238,8 @@ n=32、Primary support=1–6、Relevance A support=1という小規模・不均�
 
 ### Reproducibility identities
 
+Rubricの識別値は評価当時の固定ファイルに対応する。個別例を整理した現在の公開文書とはファイル内容が異なる。
+
 | Identity | SHA-256 |
 |---|---|
 | Dataset content | `2852837d2aeccc8671ad76a28173fdc063e8c8dbccb93dc4562972c8715748db` |
